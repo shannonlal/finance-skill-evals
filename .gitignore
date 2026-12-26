@@ -1,7 +1,8 @@
-.claude
 notes/
+CLAUDE.local.md
+.claude/settings.local.json
 .env
-cache/
 .venv/
+cache/
 __pycache__/
 .DS_Store
