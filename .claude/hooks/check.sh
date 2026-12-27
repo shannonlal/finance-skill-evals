@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs when Claude tries to finish, and on every pull request.
-# Exit code 2 sends Claude back to work.
+# Runs before each commit, when Claude tries to finish, and on every pull request.
+# Exit code 2 blocks the commit and sends Claude back to work.
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 2
 max_lines=200
 failed=0
@@ -12,9 +12,10 @@ py=python3
 # 0. Branch rules, on your machine only. Outside contributors can name theirs freely.
 branch=$(git branch --show-current 2>/dev/null)
 if [ -z "$CI" ] && [ "$branch" = main ]; then
-  if git rev-parse -q --verify origin/main >/dev/null &&
-    [ "$(git rev-list --count origin/main..HEAD)" -gt 0 ]; then
-    fail "There are commits on main that did not go through a pull request. Move them to a branch."
+  if git rev-parse -q --verify origin/main >/dev/null; then
+    [ -z "$PRE_COMMIT" ] || fail "Do not commit to main. Start a branch: git switch -c type/short-name"
+    [ "$(git rev-list --count origin/main..HEAD)" -eq 0 ] ||
+      fail "There are commits on main that did not go through a pull request. Move them to a branch."
   fi
 elif [ -z "$CI" ] && [ -n "$branch" ]; then
   echo "$branch" | grep -Eq '^(feat|fix|refactor|docs|eval|chore)/[a-z0-9]+(-[a-z0-9]+)*$' ||

@@ -4,7 +4,7 @@ A public finance skill moved to free public data, then evaluated for accuracy an
 repeatability. Installs in Claude Code and Codex.
 
 ## Commands
-- Set up: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-dev.txt
+- Set up: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-dev.txt && .venv/bin/python -m pre_commit install
 - Test one skill: .venv/bin/python -m pytest tests/comps-open-data
 - Fix style: .venv/bin/python -m ruff check --fix . && .venv/bin/python -m ruff format .
 - Check everything: .claude/hooks/check.sh
@@ -54,6 +54,8 @@ repeatability. Installs in Claude Code and Codex.
 - Test results, not internals. Mock only the call to SEC. No network: conftest.py
   blocks it.
 - Never weaken, skip or delete a test to make it pass. If it is wrong, say so.
+- Commit tests together with the code that makes them pass. Never skip the commit
+  check with --no-verify or -n. If it fails, fix the cause.
 
 ```python
 def test_ltm_is_year_plus_this_half_minus_last_half():

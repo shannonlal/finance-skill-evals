@@ -2,6 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
+      "Bash(.venv/bin/python -m pre_commit *)",
       "Bash(.venv/bin/python -m pytest *)",
       "Bash(.venv/bin/python -m ruff *)",
       "Bash(git switch -c *)",
@@ -23,7 +24,8 @@
     ],
     "deny": [
       "Read(./.env)",
-      "Edit(/experiments/original/**)"
+      "Edit(/experiments/original/**)",
+      "Bash(git commit *--no-verify*)"
     ]
   },
   "hooks": {
