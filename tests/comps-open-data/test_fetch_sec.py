@@ -99,3 +99,22 @@ def test_the_output_states_its_unit_and_the_sign_of_each_source(saved, capsys):
     sources = printed["companies"]["GOOD"]["ltm"]["revenue"]["sources"]
     # 100 + 60 - 45
     assert [(s["sign"], s["val"]) for s in sources] == [(1, 100), (1, 60), (-1, 45)]
+
+
+def test_cost_of_revenue_is_optional_and_gross_profit_is_never_calculated(saved, capsys):
+    gaap = saved["GOOD"]["facts"]["us-gaap"]
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 0
+    assert "cost_of_revenue" not in capsys.readouterr().err
+    gaap["CostOfRevenue"] = gaap.pop("GrossProfit")
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 1
+    company = json.loads(capsys.readouterr().out)["companies"]["GOOD"]
+    for period, value in (("ltm", 115), ("prior_ltm", 90)):
+        assert company[period]["cost_of_revenue"]["value"] == value
+        assert "gross_profit" not in company[period]
+
+
+def test_figures_that_disagree_are_a_warning_and_not_an_error(saved, capsys):
+    gaap = saved["GOOD"]["facts"]["us-gaap"]
+    gaap["CostOfRevenue"] = gaap["GrossProfit"]  # 115 - 115 is not 115
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 0
+    assert "WARNING GOOD ltm gross_profit" in capsys.readouterr().err

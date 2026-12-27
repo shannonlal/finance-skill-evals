@@ -3,7 +3,7 @@
 
 Example: python3 fetch_sec.py TXN ADI --asof 2026-09-30
 Returns 1 if anything is missing. Missing figures are named in "errors", never set to zero.
-Lines that may have been missed are named in "warnings", which do not change the result.
+Figures to check against the filing are named in "warnings", which do not change the result.
 """
 
 import argparse
@@ -12,9 +12,10 @@ import json
 import sys
 from pathlib import Path
 
+from checks import company_warnings
 from figures import balance_line, ltm_figure, period_end, prior_end, share_count
 from sec_client import SecError, load_company
-from tags import BALANCE_LINES, LTM_FIGURES
+from tags import BALANCE_LINES, LTM_FIGURES, OPTIONAL_FIGURES
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,10 +29,9 @@ def main(argv: list[str] | None = None) -> int:
             problems = [str(error)]
         errors += [f"{ticker} {problem}" for problem in problems]
     warnings = [
-        f"{ticker} {line['warning']}"
+        f"{ticker} {warning}"
         for ticker, company in companies.items()
-        for line in company["balance_sheet"].values()
-        if "warning" in line
+        for warning in company_warnings(company)
     ]
     output = {"asof": args.asof, "unit": "USD", "companies": companies}
     print(json.dumps(output | {"errors": errors, "warnings": warnings}, indent=2))
@@ -74,7 +74,8 @@ def _collect(names, find):
         try:
             found[name] = find(name)
         except LookupError as error:
-            errors.append(str(error))
+            if name not in OPTIONAL_FIGURES:
+                errors.append(str(error))
     return found, errors
 
 

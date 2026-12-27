@@ -87,5 +87,25 @@
         }
       }
     }
+  },
+  "AMAT": {
+    "facts": {
+      "us-gaap": {
+        "LongTermDebtCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-07-26", "val": 1199000000, "form": "10-Q", "filed": "2026-08-20", "accn": "0001628280-26-058235"}
+            ]
+          }
+        },
+        "ShortTermBorrowings": {
+          "units": {
+            "USD": [
+              {"end": "2026-07-26", "val": 1299000000, "form": "10-Q", "filed": "2026-08-20", "accn": "0001628280-26-058235"}
+            ]
+          }
+        }
+      }
+    }
   }
 }

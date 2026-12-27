@@ -11,6 +11,8 @@ LTM_FIGURES = {
             ]
         ]
     ],
+    # TXN, ADI and AMAT use the second tag.
+    "cost_of_revenue": [[["CostOfRevenue", "CostOfGoodsAndServicesSold"]]],
     "gross_profit": [[["GrossProfit"]]],
     "operating_income": [[["OperatingIncomeLoss"]]],
     "net_income": [[["NetIncomeLoss"]]],
@@ -25,6 +27,9 @@ LTM_FIGURES = {
         ],
     ],
 }
+
+# Left out without an error when a company does not report them.
+OPTIONAL_FIGURES = {"cost_of_revenue"}
 
 # line -> choices, best first. The first choice with any tag reported is used, and every tag
 # in it is listed. Tags reported under the other choices go in "overlaps", not in the line.
