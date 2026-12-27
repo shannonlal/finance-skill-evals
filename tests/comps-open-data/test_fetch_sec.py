@@ -1,0 +1,82 @@
+"""The command people run, from saved data to printed JSON."""
+
+import json
+
+import fetch_sec
+import pytest
+from fetch_sec import main
+from sec_client import SecError
+
+
+def rows(year, half, last_half, before, half_before):
+    def r(start, end, val, filed, form="10-Q"):
+        return {"start": start, "end": end, "val": val, "filed": filed, "form": form}
+
+    return [
+        r("2025-01-01", "2025-12-31", year, "2026-02-01", "10-K"),
+        r("2026-01-01", "2026-06-30", half, "2026-07-20"),
+        r("2025-01-01", "2025-06-30", last_half, "2025-07-20"),
+        r("2024-01-01", "2024-12-31", before, "2025-02-01", "10-K"),
+        r("2024-01-01", "2024-06-30", half_before, "2024-07-20"),
+    ]
+
+
+def made_up_company():
+    tags = ["Revenues", "GrossProfit", "OperatingIncomeLoss", "NetIncomeLoss"]
+    tags.append("DepreciationDepletionAndAmortization")
+    gaap = {t: {"units": {"USD": rows(100, 60, 45, 80, 35)}} for t in tags}
+    cash = {"end": "2026-06-30", "val": 9, "filed": "2026-07-20", "form": "10-Q"}
+    gaap["CashAndCashEquivalentsAtCarryingValue"] = {"units": {"USD": [cash]}}
+    count = cash | {"end": "2026-07-15", "val": 5}
+    dei = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [count]}}}
+    return {"cik": 1, "entityName": "MADE UP INC", "facts": {"us-gaap": gaap, "dei": dei}}
+
+
+@pytest.fixture
+def saved(monkeypatch):
+    companies = {"GOOD": made_up_company()}
+
+    def load(ticker, asof, cache):
+        if ticker not in companies:
+            raise SecError(f"{ticker}: not in SEC's ticker list")
+        return companies[ticker]
+
+    monkeypatch.setattr(fetch_sec, "load_company", load)
+    return companies
+
+
+def test_a_complete_company_prints_figures_and_succeeds(saved, capsys):
+    assert main(["good", "--asof", "2026-09-30"]) == 0
+    company = json.loads(capsys.readouterr().out)["companies"]["GOOD"]
+    assert company["ltm"]["revenue"]["value"] == 115  # 100 + 60 - 45
+    assert company["prior_ltm"]["revenue"]["value"] == 90  # 80 + 45 - 35
+    assert company["shares"]["val"] == 5
+
+
+def test_one_bad_ticker_does_not_hide_the_others(saved, capsys):
+    assert main(["NOPE", "GOOD", "--asof", "2026-09-30"]) == 1
+    printed = capsys.readouterr()
+    assert "GOOD" in json.loads(printed.out)["companies"]
+    assert "NOPE" in printed.err
+
+
+def test_a_missing_figure_is_left_out_and_reported(saved, capsys):
+    del saved["GOOD"]["facts"]["us-gaap"]["GrossProfit"]
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 1
+    printed = capsys.readouterr()
+    assert "gross_profit" not in json.loads(printed.out)["companies"]["GOOD"]["ltm"]
+    assert "GOOD gross_profit" in printed.err
+
+
+def test_a_future_as_of_date_is_rejected(saved):
+    with pytest.raises(SystemExit):
+        main(["GOOD", "--asof", "2999-01-01"])
+
+
+def test_a_missing_prior_year_is_reported_and_this_year_is_kept(saved, capsys):
+    revenue = saved["GOOD"]["facts"]["us-gaap"]["Revenues"]["units"]["USD"]
+    revenue[:] = [r for r in revenue if r["end"] != "2024-12-31"]
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 1
+    printed = capsys.readouterr()
+    assert json.loads(printed.out)["companies"]["GOOD"]["ltm"]["revenue"]["value"] == 115
+    assert "GOOD prior_ltm revenue" in printed.err
