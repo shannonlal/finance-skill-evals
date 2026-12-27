@@ -16,6 +16,8 @@ LTM_FIGURES = {
     "net_income": [[["NetIncomeLoss"]]],
     "d_and_a": [
         [["DepreciationDepletionAndAmortization"]],
+        # AMAT, 10-Q filed 2026-08-20.
+        [["DepreciationAndAmortization"]],
         [
             ["Depreciation"],
             # TXN moved from the second tag to the first in its 10-Q filed 2026-07-24.

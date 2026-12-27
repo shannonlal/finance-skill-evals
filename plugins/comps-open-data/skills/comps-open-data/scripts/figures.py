@@ -115,6 +115,8 @@ def _mixed_tags(company, tags, end, asof):
     try:
         return _single_tag(company, tags, end, asof)
     except LookupError:
+        if len(tags) == 1:
+            raise
         rows = [row for tag in tags for row in tag_rows(company, tag)]
         ltm_parts(rows, end, asof)  # Raises if the tags together still leave a gap.
         return rows
