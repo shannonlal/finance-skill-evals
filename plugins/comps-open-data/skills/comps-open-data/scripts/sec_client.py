@@ -1,6 +1,7 @@
 """Download company data from SEC EDGAR and keep a dated copy."""
 
 import datetime as dt
+import functools
 import http.client
 import json
 import os
@@ -76,7 +77,7 @@ def cached(url: str, name: str, asof: str, cache: Path) -> dict:
 def find_cik(ticker: str, asof: str, cache: Path) -> int:
     """The number SEC uses to identify a company."""
     wanted = ticker.upper().replace(".", "-")
-    for company in cached(TICKERS_URL, "tickers", asof, cache).values():
+    for company in _tickers(asof, cache).values():
         if company["ticker"] == wanted:
             return company["cik_str"]
     raise SecError(f"{ticker} is not in SEC's ticker list. Check the spelling")
@@ -86,6 +87,12 @@ def load_company(ticker: str, asof: str, cache: Path) -> dict:
     """Everything SEC has on file for one company, in its company facts format."""
     cik = find_cik(ticker, asof, cache)
     return cached(FACTS_URL.format(cik=cik), f"CIK{cik:010d}", asof, cache)
+
+
+@functools.cache
+def _tickers(asof, cache):
+    # A copy saved today is not reused for an as-of date of today, so keep it for this run.
+    return cached(TICKERS_URL, "tickers", asof, cache)
 
 
 def _refused(url, code):

@@ -58,3 +58,9 @@ def test_a_download_is_saved_and_used_next_time(answer, tmp_path):
 def test_a_ticker_can_be_typed_with_a_dot_or_in_lowercase(answer, tmp_path):
     answer(b'{"0": {"cik_str": 5, "ticker": "AB-C", "title": "MADE UP"}}')
     assert find_cik("ab.c", "2026-09-30", tmp_path) == 5
+
+
+def test_the_ticker_list_is_downloaded_once_for_several_companies(answer, tmp_path):
+    answer(b'{"0": {"cik_str": 5, "ticker": "A"}, "1": {"cik_str": 6, "ticker": "B"}}')
+    today = sec_client.dt.datetime.now(sec_client.EASTERN).date().isoformat()
+    assert [find_cik(ticker, today, tmp_path) for ticker in ("A", "B")] == [5, 6]

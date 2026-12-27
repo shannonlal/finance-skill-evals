@@ -1,14 +1,12 @@
 """One company's reported figures, each with the filing behind it."""
 
-import datetime as dt
-
 from facts import by_date, by_period, tag_rows
-from ltm import SIGNS, ltm, ltm_parts
+from ltm import SLACK_DAYS, days_between, ltm_parts, total
 from tags import BALANCE_LINES, LTM_FIGURES, OVERLAP_ONLY, REQUIRED_LINES, TAG_NOTES
 
 MAX_AGE_DAYS = 200
 RECENT_DAYS = 400
-SOURCE_FIELDS = ("tag", "start", "end", "val", "form", "filed", "accn")
+SOURCE_FIELDS = ("sign", "tag", "start", "end", "val", "form", "filed", "accn")
 
 
 def period_end(company: dict, asof: str) -> str:
@@ -16,20 +14,23 @@ def period_end(company: dict, asof: str) -> str:
     ends = _revenue_ends(company, asof)
     if not ends:
         raise LookupError(f"revenue: nothing filed by {asof} under the tags we know")
-    if _days(max(ends), asof) > MAX_AGE_DAYS:
+    latest = max(ends)
+    if days_between(latest, asof) > MAX_AGE_DAYS:
         raise LookupError(
-            f"revenue: latest period ends {max(ends)}, too old for {asof}. "
+            f"revenue: latest period ends {latest}, too old for {asof}. "
             "The company may have changed tags"
         )
-    return max(ends)
+    return latest
 
 
 def prior_end(company: dict, end: str, asof: str) -> str:
     """The matching period end one year before `end`."""
-    ends = [e for e in _revenue_ends(company, asof) if abs(_days(e, end) - 364) <= 8]
+    ends = [
+        e for e in _revenue_ends(company, asof) if abs(days_between(e, end) - 364) <= SLACK_DAYS
+    ]
     if not ends:
         raise LookupError(f"revenue: no period ending a year before {end}, filed by {asof}")
-    return min(ends, key=lambda e: abs(_days(e, end) - 364))
+    return min(ends, key=lambda e: abs(days_between(e, end) - 364))
 
 
 def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
@@ -42,7 +43,7 @@ def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
             except LookupError as error:
                 problems.append(str(error))
                 continue
-            return _total(parts, end, asof)
+            return _total(parts)
     raise LookupError(f"{figure}: " + "; ".join(dict.fromkeys(problems)))
 
 
@@ -87,7 +88,7 @@ def _disappeared(line, history, end):
         row
         for rows in history.values()
         for date, row in rows.items()
-        if row["val"] > 0 and 0 < _days(date, end) <= RECENT_DAYS
+        if row["val"] > 0 and 0 < days_between(date, end) <= RECENT_DAYS
     ]
     if not recent:
         return {}
@@ -101,13 +102,10 @@ def _disappeared(line, history, end):
 def _single_tag(company, tags, end, asof):
     problems = []
     for tag in tags:
-        rows = tag_rows(company, tag)
         try:
-            ltm_parts(rows, end, asof)
+            return ltm_parts(tag_rows(company, tag), end, asof)
         except LookupError as error:
             problems.append(f"{tag}: {error}")
-        else:
-            return rows
     raise LookupError("; ".join(problems))
 
 
@@ -118,20 +116,14 @@ def _mixed_tags(company, tags, end, asof):
         if len(tags) == 1:
             raise
         rows = [row for tag in tags for row in tag_rows(company, tag)]
-        ltm_parts(rows, end, asof)  # Raises if the tags together still leave a gap.
-        return rows
+        return ltm_parts(rows, end, asof)
 
 
-def _total(parts, end, asof):
-    sources = [ltm_parts(rows, end, asof) for rows in parts]
+def _total(parts):
     return {
-        "value": sum(ltm(rows, end, asof) for rows in parts),
-        "mixed_tags": any(len({row["tag"] for row in part}) > 1 for part in sources),
-        "sources": [
-            {"sign": sign} | _source(row)
-            for part in sources
-            for sign, row in zip(SIGNS, part, strict=False)
-        ],
+        "value": sum(total(part) for part in parts),
+        "mixed_tags": any(len({row["tag"] for row in part}) > 1 for part in parts),
+        "sources": [_source(row) for part in parts for row in part],
     }
 
 
@@ -142,7 +134,3 @@ def _revenue_ends(company, asof):
 
 def _source(row):
     return {field: row[field] for field in SOURCE_FIELDS if field in row}
-
-
-def _days(start, end):
-    return (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days
