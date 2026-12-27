@@ -2,7 +2,12 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(python3 -m unittest *)",
+      "Bash(.venv/bin/python -m pre_commit *)",
+      "Bash(.venv/bin/python -m pytest *)",
+      "Bash(.venv/bin/python -m ruff *)",
+      "Bash(git switch -c *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr view *)",
       "Bash(claude plugin validate *)",
       "Bash(git status *)",
       "Bash(git diff *)",
@@ -13,11 +18,14 @@
     "ask": [
       "Bash(git push *)",
       "Bash(gh repo *)",
-      "Bash(gh release *)"
+      "Bash(gh release *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)"
     ],
     "deny": [
       "Read(./.env)",
-      "Edit(/experiments/original/**)"
+      "Edit(/experiments/original/**)",
+      "Bash(git commit *--no-verify*)"
     ]
   },
   "hooks": {
@@ -32,5 +40,9 @@
         ]
       }
     ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
   }
 }

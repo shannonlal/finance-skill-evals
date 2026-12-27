@@ -1,0 +1,10 @@
+# Runs the same script as Claude's finish check and GitHub, before each commit.
+repos:
+  - repo: local
+    hooks:
+      - id: check
+        name: style, size limits and tests
+        entry: .claude/hooks/check.sh
+        language: system
+        pass_filenames: false
+        always_run: true
