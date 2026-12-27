@@ -31,6 +31,13 @@ def contact() -> str:
             "SEC asks for a name and email with every request. "
             'Set them first: export SEC_USER_AGENT="Your Name you@example.com"'
         )
+    try:
+        value.encode("latin-1")
+    except UnicodeEncodeError as error:
+        raise SecError(
+            f"SEC_USER_AGENT has a character that cannot be sent: {value[error.start]}. "
+            "Use plain letters"
+        ) from error
     return value
 
 
@@ -60,26 +67,29 @@ def cached(url: str, name: str, asof: str, cache: Path) -> dict:
     # An older copy may be missing filings made before the as-of date.
     copies = {path.stem.removeprefix(f"{name}_"): path for path in cache.glob(f"{name}_*.json")}
     if copies and max(copies) > asof:
-        return json.loads(copies[max(copies)].read_text(encoding="utf-8"))
+        path = copies[max(copies)]
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise SecError(f"The saved copy {path} cannot be read. Delete it to retry") from error
     body = download(url)
     try:
         data = json.loads(body)
     except ValueError as error:
         raise SecError(f"{url} did not return JSON. Try again later") from error
-    cache.mkdir(parents=True, exist_ok=True)
-    today = dt.datetime.now(EASTERN).date().isoformat()
-    partial = cache / f"{name}.partial"
-    partial.write_bytes(body)
-    partial.replace(cache / f"{name}_{today}.json")
+    _save(body, name, cache)
     return data
 
 
 def find_cik(ticker: str, asof: str, cache: Path) -> int:
     """The number SEC uses to identify a company."""
     wanted = ticker.upper().replace(".", "-")
-    for company in _tickers(asof, cache).values():
-        if company["ticker"] == wanted:
-            return company["cik_str"]
+    # SEC only lists current tickers, so an old copy may lack a new one. Then get today's.
+    yesterday = (_today() - dt.timedelta(days=1)).isoformat()
+    for saved_after in (asof, yesterday):
+        for company in _tickers(saved_after, cache).values():
+            if company["ticker"] == wanted:
+                return company["cik_str"]
     raise SecError(f"{ticker} is not in SEC's ticker list. Check the spelling")
 
 
@@ -93,6 +103,22 @@ def load_company(ticker: str, asof: str, cache: Path) -> dict:
 def _tickers(asof, cache):
     # A copy saved today is not reused for an as-of date of today, so keep it for this run.
     return cached(TICKERS_URL, "tickers", asof, cache)
+
+
+def _save(body, name, cache):
+    partial = cache / f"{name}.partial"
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        partial.write_bytes(body)
+        partial.replace(cache / f"{name}_{_today()}.json")
+    except OSError as error:
+        raise SecError(
+            f"Cannot save to {cache} ({error}). Choose another folder with --cache"
+        ) from error
+
+
+def _today():
+    return dt.datetime.now(EASTERN).date()
 
 
 def _refused(url, code):

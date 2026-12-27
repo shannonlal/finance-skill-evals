@@ -11,7 +11,7 @@ SOURCE_FIELDS = ("sign", "tag", "start", "end", "val", "form", "filed", "accn")
 
 def period_end(company: dict, asof: str) -> str:
     """The end of the latest period with revenue. Raises if it is suspiciously old."""
-    ends = _revenue_ends(company, asof)
+    ends = _reported_ends(company, "revenue", asof)
     if not ends:
         raise LookupError(f"revenue: nothing filed by {asof} under the tags we know")
     latest = max(ends)
@@ -26,7 +26,9 @@ def period_end(company: dict, asof: str) -> str:
 def prior_end(company: dict, end: str, asof: str) -> str:
     """The matching period end one year before `end`."""
     ends = [
-        e for e in _revenue_ends(company, asof) if abs(days_between(e, end) - 364) <= SLACK_DAYS
+        e
+        for e in _reported_ends(company, "revenue", asof)
+        if abs(days_between(e, end) - 364) <= SLACK_DAYS
     ]
     if not ends:
         raise LookupError(f"revenue: no period ending a year before {end}, filed by {asof}")
@@ -43,7 +45,7 @@ def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
             except LookupError as error:
                 problems.append(str(error))
                 continue
-            return _total(parts)
+            return _total(parts) | _disagreement(company, figure, way, parts, (end, asof))
     raise LookupError(f"{figure}: " + "; ".join(dict.fromkeys(problems)))
 
 
@@ -59,15 +61,15 @@ def balance_line(company: dict, line: str, end: str, asof: str) -> dict:
         "lines": [found[tag] for tag in used if tag in found],
         "overlaps": [row for tag, row in found.items() if tag not in used],
     }
+    missing = {tag: rows for tag, rows in history.items() if tag not in found}
     if used:
         notes = [TAG_NOTES[tag] for tag in used if tag in TAG_NOTES]
-        return result | ({"note": "; ".join(notes)} if notes else {})
+        result |= {"note": "; ".join(notes)} if notes else {}
+        return result | _disappeared(line, {t: r for t, r in missing.items() if t in used}, end)
     if line in REQUIRED_LINES:
         raise LookupError(f"{line}: nothing on {end}, filed by {asof}")
-    result["last_seen"] = [
-        _source(rows[max(rows)]) for tag, rows in history.items() if rows and tag not in found
-    ]
-    return result | _disappeared(line, history, end)
+    result["last_seen"] = [_source(rows[max(rows)]) for rows in missing.values() if rows]
+    return result | _disappeared(line, missing, end)
 
 
 def share_count(company: dict, end: str, asof: str) -> dict:
@@ -82,11 +84,17 @@ def share_count(company: dict, end: str, asof: str) -> dict:
     return _source(rows[max(rows)])
 
 
-def _disappeared(line, history, end):
-    """A warning if the line had a value not long before `end`."""
+def recently_reported(company: dict, figure: str, end: str, asof: str) -> bool:
+    """Whether any tag for a twelve-month figure was used in the year or so to `end`."""
+    ends = _reported_ends(company, figure, asof)
+    return any(0 <= days_between(date, end) <= RECENT_DAYS for date in ends)
+
+
+def _disappeared(line, missing, end):
+    """A warning if a tag that is missing on `end` had a value not long before."""
     recent = [
         row
-        for rows in history.values()
+        for rows in missing.values()
         for date, row in rows.items()
         if row["val"] > 0 and 0 < days_between(date, end) <= RECENT_DAYS
     ]
@@ -94,9 +102,27 @@ def _disappeared(line, history, end):
         return {}
     last = max(recent, key=lambda row: row["end"])
     return {
-        "warning": f"{line}: not found on {end}, but {last['tag']} was {last['val']:,} on "
-        f"{last['end']}. The company has probably changed tags, so check the filing"
+        "warning": f"{line}: {last['tag']} was {last['val']:,} on {last['end']} but is missing "
+        f"on {end}. The company has probably changed tags, so check the filing"
     }
+
+
+def _disagreement(company, figure, way, parts, when):
+    """A warning if another tag for the same idea gives a different total."""
+    others = []
+    for tags, part in zip(way, parts, strict=True):
+        used = {row["tag"] for row in part}
+        for tag in (tag for tag in tags if tag not in used):
+            try:
+                other = total(ltm_parts(tag_rows(company, tag), *when))
+            except LookupError:
+                continue  # Not reported for these periods, so there is nothing to compare.
+            if other != total(part):
+                names = " and ".join(sorted(used))
+                others.append(f"{names} is {total(part):,} but {tag} is {other:,}")
+    if not others:
+        return {}
+    return {"warning": f"{figure}: {'; '.join(others)}. Check which one the filing uses"}
 
 
 def _single_tag(company, tags, end, asof):
@@ -127,8 +153,8 @@ def _total(parts):
     }
 
 
-def _revenue_ends(company, asof):
-    tags = [tag for way in LTM_FIGURES["revenue"] for part in way for tag in part]
+def _reported_ends(company, figure, asof):
+    tags = [tag for way in LTM_FIGURES[figure] for part in way for tag in part]
     return {end for tag in tags for _, end in by_period(tag_rows(company, tag), asof)}
 
 

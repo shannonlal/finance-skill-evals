@@ -13,7 +13,14 @@ import sys
 from pathlib import Path
 
 from checks import company_warnings
-from figures import balance_line, ltm_figure, period_end, prior_end, share_count
+from figures import (
+    balance_line,
+    ltm_figure,
+    period_end,
+    prior_end,
+    recently_reported,
+    share_count,
+)
 from sec_client import SecError, load_company
 from tags import BALANCE_LINES, LTM_FIGURES, OPTIONAL_FIGURES
 
@@ -46,16 +53,14 @@ def company_figures(data: dict, asof: str) -> tuple[dict, list[str]]:
     """Every figure that was found, and a message for each one that was not."""
     end = period_end(data, asof)
     result = {"name": data.get("entityName"), "cik": data.get("cik"), "period_end": end}
-    result["ltm"], errors = _collect(LTM_FIGURES, lambda f: ltm_figure(data, f, end, asof))
+    result["ltm"], errors = _twelve_months(data, end, asof)
     try:
         before = prior_end(data, end, asof)
     except LookupError as error:
         errors.append(f"prior_ltm {error}")
     else:
         result["prior_period_end"] = before
-        result["prior_ltm"], missing = _collect(
-            LTM_FIGURES, lambda f: ltm_figure(data, f, before, asof)
-        )
+        result["prior_ltm"], missing = _twelve_months(data, before, asof)
         errors += [f"prior_ltm {problem}" for problem in missing]
     result["balance_sheet"], missing = _collect(
         BALANCE_LINES, lambda line: balance_line(data, line, end, asof)
@@ -68,14 +73,23 @@ def company_figures(data: dict, asof: str) -> tuple[dict, list[str]]:
     return result, errors
 
 
+def _twelve_months(data, end, asof):
+    # A company that never reports an optional figure is fine. One with a gap in it is not.
+    names = [
+        figure
+        for figure in LTM_FIGURES
+        if figure not in OPTIONAL_FIGURES or recently_reported(data, figure, end, asof)
+    ]
+    return _collect(names, lambda figure: ltm_figure(data, figure, end, asof))
+
+
 def _collect(names, find):
     found, errors = {}, []
     for name in names:
         try:
             found[name] = find(name)
         except LookupError as error:
-            if name not in OPTIONAL_FIGURES:
-                errors.append(str(error))
+            errors.append(str(error))
     return found, errors
 
 

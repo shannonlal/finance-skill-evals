@@ -118,3 +118,11 @@ def test_figures_that_disagree_are_a_warning_and_not_an_error(saved, capsys):
     gaap["CostOfRevenue"] = gaap["GrossProfit"]  # 115 - 115 is not 115
     assert main(["GOOD", "--asof", "2026-09-30"]) == 0
     assert "WARNING GOOD ltm gross_profit" in capsys.readouterr().err
+
+
+def test_cost_of_revenue_with_a_missing_period_is_an_error(saved, capsys):
+    gaap = saved["GOOD"]["facts"]["us-gaap"]
+    kept = [r for r in gaap["GrossProfit"]["units"]["USD"] if r["end"] != "2025-06-30"]
+    gaap["CostOfRevenue"] = {"units": {"USD": kept}}
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 1
+    assert "GOOD cost_of_revenue" in capsys.readouterr().err

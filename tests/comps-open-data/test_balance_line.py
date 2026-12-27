@@ -94,3 +94,18 @@ def test_a_line_that_recently_disappeared_gives_a_warning(last_date, val, warned
     if warned:
         assert "ShortTermInvestments" in result["warning"]
         assert last_date in result["warning"]
+
+
+def test_one_part_of_a_line_disappearing_gives_a_warning():
+    data = company(LongTermDebtCurrent=90)
+    data["facts"]["us-gaap"] |= company(end="2026-03-31", CommercialPaper=10)["facts"]["us-gaap"]
+    result = balance_line(data, "short_term_debt", END, ASOF)
+    assert values(result["lines"]) == {"LongTermDebtCurrent": 90}
+    assert "CommercialPaper was 10" in result["warning"]
+
+
+def test_a_tag_that_is_still_reported_is_not_called_missing():
+    data = company(end="2026-03-31", ShortTermBorrowings=500)
+    now = company(ShortTermBorrowings=480)["facts"]["us-gaap"]["ShortTermBorrowings"]
+    data["facts"]["us-gaap"]["ShortTermBorrowings"]["units"]["USD"] += now["units"]["USD"]
+    assert "warning" not in balance_line(data, "short_term_debt", END, ASOF)

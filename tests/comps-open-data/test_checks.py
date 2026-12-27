@@ -69,3 +69,15 @@ def test_gross_profit_that_does_not_match_gives_a_warning(period):
 )
 def test_no_gross_profit_warning_when_it_matches_or_cannot_be_checked(figures):
     assert company_warnings({"ltm": figures}) == []
+
+
+def test_debt_reported_only_under_an_overlap_tag_gives_a_warning():
+    tag = "LongTermDebtAndCapitalLeaseObligationsCurrent"
+    line = {"status": "not_found", "lines": [], "overlaps": [{"tag": tag, "val": 480}]}
+    [warning] = company_warnings({"balance_sheet": {"short_term_debt": line}})
+    assert f"{tag} is 480" in warning
+
+
+def test_a_figure_with_its_own_warning_is_included():
+    figure = {"value": 85, "warning": "revenue: two tags disagree"}
+    assert company_warnings({"ltm": {"revenue": figure}}) == ["ltm revenue: two tags disagree"]
