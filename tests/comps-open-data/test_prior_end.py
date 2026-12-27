@@ -38,6 +38,6 @@ def test_one_complete_tag_is_used_before_mixing_two():
 
 def test_a_reported_zero_is_found_and_not_confused_with_missing():
     zero = {"end": "2026-08-01", "val": 0, "filed": "2026-08-20", "form": "10-Q"}
-    result = balance_line(company(CommercialPaper=[zero]), "debt", "2026-08-01", ASOF)
+    result = balance_line(company(CommercialPaper=[zero]), "short_term_debt", "2026-08-01", ASOF)
     assert result["status"] == "found"
     assert result["lines"][0]["val"] == 0

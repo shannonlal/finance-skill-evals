@@ -1,0 +1,91 @@
+{
+  "NXPI": {
+    "facts": {
+      "us-gaap": {
+        "DebtCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-06-28", "val": 999000000, "form": "10-Q", "filed": "2026-07-28", "accn": "0001413447-26-000045"}
+            ]
+          }
+        },
+        "CommercialPaper": {
+          "units": {
+            "USD": [
+              {"end": "2026-06-28", "val": 2000000000, "form": "10-Q", "filed": "2026-07-28", "accn": "0001413447-26-000045"}
+            ]
+          }
+        },
+        "LongTermDebtNoncurrent": {
+          "units": {
+            "USD": [
+              {"end": "2025-12-31", "val": 10972000000, "form": "10-K", "filed": "2026-02-19", "accn": "0001413447-26-000008"}
+            ]
+          }
+        },
+        "LongTermDebtAndCapitalLeaseObligations": {
+          "units": {
+            "USD": [
+              {"end": "2026-06-28", "val": 9977000000, "form": "10-Q", "filed": "2026-07-28", "accn": "0001413447-26-000045"}
+            ]
+          }
+        },
+        "LongTermDebtAndCapitalLeaseObligationsCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-06-28", "val": 999000000, "form": "10-Q", "filed": "2026-07-28", "accn": "0001413447-26-000045"}
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ADI": {
+    "facts": {
+      "us-gaap": {
+        "LongTermDebtNoncurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-08-01", "val": 6771624000, "form": "10-Q", "filed": "2026-08-19", "accn": "0000006281-26-000073"}
+            ]
+          }
+        },
+        "LongTermDebtCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-08-01", "val": 1344855000, "form": "10-Q", "filed": "2026-08-19", "accn": "0000006281-26-000073"}
+            ]
+          }
+        },
+        "CommercialPaper": {
+          "units": {
+            "USD": [
+              {"end": "2026-08-01", "val": 1005104000, "form": "10-Q", "filed": "2026-08-19", "accn": "0000006281-26-000073"}
+            ]
+          }
+        },
+        "ShortTermInvestments": {
+          "units": {
+            "USD": [
+              {"end": "2025-11-01", "val": 1152915000, "form": "10-K", "filed": "2025-11-25", "accn": "0000006281-25-000153"}
+            ]
+          }
+        },
+        "AvailableForSaleSecuritiesDebtSecuritiesCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2026-08-01", "val": 159064000, "form": "10-Q", "filed": "2026-08-19", "accn": "0000006281-26-000073"}
+            ]
+          }
+        },
+        "MarketableSecuritiesCurrent": {
+          "units": {
+            "USD": [
+              {"end": "2017-10-28", "val": 0, "form": "10-K", "filed": "2017-11-22", "accn": "0000006281-17-000144"}
+            ]
+          }
+        }
+      }
+    }
+  }
+}

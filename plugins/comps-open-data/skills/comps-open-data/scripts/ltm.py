@@ -7,12 +7,14 @@ from facts import by_period
 YEAR_DAYS = range(350, 381)
 # Many companies end their year on a weekday, so matching dates move by up to a week.
 SLACK_DAYS = 8
+# How each row from ltm_parts counts towards the total.
+SIGNS = (1, 1, -1)
 
 
 def ltm(rows: list[dict], end: str, asof: str) -> int:
     """The total for the twelve months to `end`, as known on `asof`."""
-    year, *to_date = [row["val"] for row in ltm_parts(rows, end, asof)]
-    return year + to_date[0] - to_date[1] if to_date else year
+    parts = ltm_parts(rows, end, asof)
+    return sum(sign * row["val"] for sign, row in zip(SIGNS, parts, strict=False))
 
 
 def ltm_parts(rows: list[dict], end: str, asof: str) -> list[dict]:

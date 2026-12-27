@@ -3,6 +3,7 @@
 
 Example: python3 fetch_sec.py TXN ADI --asof 2026-09-30
 Returns 1 if anything is missing. Missing figures are named in "errors", never set to zero.
+Lines that may have been missed are named in "warnings", which do not change the result.
 """
 
 import argparse
@@ -26,7 +27,16 @@ def main(argv: list[str] | None = None) -> int:
         except (SecError, LookupError) as error:
             problems = [str(error)]
         errors += [f"{ticker} {problem}" for problem in problems]
-    print(json.dumps({"asof": args.asof, "companies": companies, "errors": errors}, indent=2))
+    warnings = [
+        f"{ticker} {line['warning']}"
+        for ticker, company in companies.items()
+        for line in company["balance_sheet"].values()
+        if "warning" in line
+    ]
+    output = {"asof": args.asof, "unit": "USD", "companies": companies}
+    print(json.dumps(output | {"errors": errors, "warnings": warnings}, indent=2))
+    for warning in warnings:
+        print(f"WARNING {warning}", file=sys.stderr)
     for error in errors:
         print(f"ERROR {error}", file=sys.stderr)
     return 1 if errors else 0

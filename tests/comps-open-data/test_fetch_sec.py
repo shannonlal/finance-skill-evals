@@ -80,3 +80,22 @@ def test_a_missing_prior_year_is_reported_and_this_year_is_kept(saved, capsys):
     printed = capsys.readouterr()
     assert json.loads(printed.out)["companies"]["GOOD"]["ltm"]["revenue"]["value"] == 115
     assert "GOOD prior_ltm revenue" in printed.err
+
+
+def test_a_line_that_disappeared_is_a_warning_and_not_an_error(saved, capsys):
+    old = {"end": "2026-03-31", "val": 7, "filed": "2026-04-20", "form": "10-Q"}
+    saved["GOOD"]["facts"]["us-gaap"]["LongTermDebtNoncurrent"] = {"units": {"USD": [old]}}
+    assert main(["GOOD", "--asof", "2026-09-30"]) == 0
+    printed = capsys.readouterr()
+    [warning] = json.loads(printed.out)["warnings"]
+    assert "GOOD long_term_debt" in warning
+    assert f"WARNING {warning}" in printed.err
+
+
+def test_the_output_states_its_unit_and_the_sign_of_each_source(saved, capsys):
+    main(["GOOD", "--asof", "2026-09-30"])
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["unit"] == "USD"
+    sources = printed["companies"]["GOOD"]["ltm"]["revenue"]["sources"]
+    # 100 + 60 - 45
+    assert [(s["sign"], s["val"]) for s in sources] == [(1, 100), (1, 60), (-1, 45)]

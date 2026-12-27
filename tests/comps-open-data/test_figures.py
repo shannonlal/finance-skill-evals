@@ -53,16 +53,16 @@ def test_revenue_that_stopped_being_reported_is_an_error():
         period_end(data, ASOF)
 
 
-def test_every_debt_line_is_listed_and_not_added_up():
-    data = company("LongTermDebtNoncurrent", on(END, 90))
-    data["facts"]["us-gaap"]["LongTermDebtCurrent"] = {"units": {"USD": [on(END, 10)]}}
-    lines = balance_line(data, "debt", END, ASOF)["lines"]
+def test_every_short_term_debt_line_is_listed_and_not_added_up():
+    data = company("LongTermDebtCurrent", on(END, 90))
+    data["facts"]["us-gaap"]["CommercialPaper"] = {"units": {"USD": [on(END, 10)]}}
+    lines = balance_line(data, "short_term_debt", END, ASOF)["lines"]
     assert [line["val"] for line in lines] == [90, 10]
 
 
 def test_debt_from_an_older_balance_sheet_is_not_used():
     data = company("LongTermDebtNoncurrent", on("2025-12-31", 90))
-    result = balance_line(data, "debt", END, ASOF)
+    result = balance_line(data, "long_term_debt", END, ASOF)
     assert result["status"] == "not_found"
     assert result["lines"] == []
     assert result["last_seen"][0]["end"] == "2025-12-31"

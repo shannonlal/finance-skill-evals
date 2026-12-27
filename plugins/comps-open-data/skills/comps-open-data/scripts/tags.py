@@ -24,21 +24,40 @@ LTM_FIGURES = {
     ],
 }
 
-# Every tag found is listed as its own line. Nothing is added up, because some tags overlap.
+# line -> choices, best first. The first choice with any tag reported is used, and every tag
+# in it is listed. Tags reported under the other choices go in "overlaps", not in the line.
 BALANCE_LINES = {
-    "cash": ["CashAndCashEquivalentsAtCarryingValue"],
-    "short_term_investments": ["ShortTermInvestments", "MarketableSecuritiesCurrent"],
-    "debt": [
-        # LongTermDebt often includes LongTermDebtCurrent. DebtCurrent can include
-        # LongTermDebtCurrent, CommercialPaper and ShortTermBorrowings.
-        "LongTermDebtNoncurrent",
-        "LongTermDebtCurrent",
-        "LongTermDebt",
-        "DebtCurrent",
-        "ShortTermBorrowings",
-        "CommercialPaper",
+    "cash": [["CashAndCashEquivalentsAtCarryingValue"]],
+    "short_term_investments": [
+        ["ShortTermInvestments"],
+        # ADI, 10-Q filed 2026-08-19.
+        ["AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+        ["MarketableSecuritiesCurrent"],
     ],
-    "minority_interest": ["MinorityInterest"],
+    "short_term_debt": [
+        # DebtCurrent is the whole line, so it already includes the two below.
+        ["DebtCurrent"],
+        # NXPI reports its $2 billion borrowing limit as CommercialPaper, not an amount owed.
+        ["LongTermDebtCurrent", "CommercialPaper"],
+    ],
+    "long_term_debt": [
+        ["LongTermDebtNoncurrent"],
+        # NXPI, 10-Q filed 2026-07-28. Its 10-K uses the tag above.
+        ["LongTermDebtAndCapitalLeaseObligations"],
+        # Often includes LongTermDebtCurrent, so it is the last resort.
+        ["LongTermDebt"],
+    ],
+    "minority_interest": [["MinorityInterest"]],
+}
+
+# Tags never used for a line, but shown in its "overlaps" when reported.
+OVERLAP_ONLY = {
+    "short_term_debt": ["LongTermDebtAndCapitalLeaseObligationsCurrent", "ShortTermBorrowings"],
+}
+
+# Said in the output whenever the tag is used.
+TAG_NOTES = {
+    "LongTermDebt": "LongTermDebt may include the current part, also in short_term_debt",
 }
 
 # Lines every company must have. The others may not apply, so they can be "not_found".

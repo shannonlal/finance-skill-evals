@@ -3,10 +3,11 @@
 import datetime as dt
 
 from facts import by_date, by_period, tag_rows
-from ltm import ltm, ltm_parts
-from tags import BALANCE_LINES, LTM_FIGURES, REQUIRED_LINES
+from ltm import SIGNS, ltm, ltm_parts
+from tags import BALANCE_LINES, LTM_FIGURES, OVERLAP_ONLY, REQUIRED_LINES, TAG_NOTES
 
 MAX_AGE_DAYS = 200
+RECENT_DAYS = 400
 SOURCE_FIELDS = ("tag", "start", "end", "val", "form", "filed", "accn")
 
 
@@ -46,19 +47,26 @@ def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
 
 
 def balance_line(company: dict, line: str, end: str, asof: str) -> dict:
-    """Every tag reported for a line on `end`, listed separately and never added up."""
-    found, last_seen = [], []
-    for tag in BALANCE_LINES[line]:
-        rows = by_date(tag_rows(company, tag), asof)
-        if end in rows:
-            found.append(_source(rows[end]))
-        elif rows:
-            last_seen.append(_source(rows[max(rows)]))
-    if found:
-        return {"status": "found", "lines": found}
+    """The tags to use for a line on `end`, never added up, and any that overlap them."""
+    choices = BALANCE_LINES[line]
+    tags = [tag for choice in choices for tag in choice] + OVERLAP_ONLY.get(line, [])
+    history = {tag: by_date(tag_rows(company, tag), asof) for tag in tags}
+    found = {tag: _source(rows[end]) for tag, rows in history.items() if end in rows}
+    used = next((choice for choice in choices if any(tag in found for tag in choice)), [])
+    result = {
+        "status": "found" if used else "not_found",
+        "lines": [found[tag] for tag in used if tag in found],
+        "overlaps": [row for tag, row in found.items() if tag not in used],
+    }
+    if used:
+        notes = [TAG_NOTES[tag] for tag in used if tag in TAG_NOTES]
+        return result | ({"note": "; ".join(notes)} if notes else {})
     if line in REQUIRED_LINES:
         raise LookupError(f"{line}: nothing on {end}, filed by {asof}")
-    return {"status": "not_found", "lines": [], "last_seen": last_seen}
+    result["last_seen"] = [
+        _source(rows[max(rows)]) for tag, rows in history.items() if rows and tag not in found
+    ]
+    return result | _disappeared(line, history, end)
 
 
 def share_count(company: dict, end: str, asof: str) -> dict:
@@ -71,6 +79,23 @@ def share_count(company: dict, end: str, asof: str) -> dict:
             "The company may have several share classes"
         )
     return _source(rows[max(rows)])
+
+
+def _disappeared(line, history, end):
+    """A warning if the line had a value not long before `end`."""
+    recent = [
+        row
+        for rows in history.values()
+        for date, row in rows.items()
+        if row["val"] > 0 and 0 < _days(date, end) <= RECENT_DAYS
+    ]
+    if not recent:
+        return {}
+    last = max(recent, key=lambda row: row["end"])
+    return {
+        "warning": f"{line}: not found on {end}, but {last['tag']} was {last['val']:,} on "
+        f"{last['end']}. The company has probably changed tags, so check the filing"
+    }
 
 
 def _single_tag(company, tags, end, asof):
@@ -100,7 +125,11 @@ def _total(parts, end, asof):
     return {
         "value": sum(ltm(rows, end, asof) for rows in parts),
         "mixed_tags": any(len({row["tag"] for row in part}) > 1 for part in sources),
-        "sources": [_source(row) for part in sources for row in part],
+        "sources": [
+            {"sign": sign} | _source(row)
+            for part in sources
+            for sign, row in zip(SIGNS, part, strict=False)
+        ],
     }
 
 
