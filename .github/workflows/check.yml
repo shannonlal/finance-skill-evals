@@ -28,4 +28,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m pip install -r requirements-dev.txt
-      - run: .claude/hooks/check.sh
+      - name: Lint, formatting, file sizes and tests
+        run: .claude/hooks/check.sh
