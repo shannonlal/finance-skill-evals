@@ -10,6 +10,15 @@
 | Where it is here | State |
 |---|---|
 | `experiments/original/comps-analysis/` | Unmodified copy, kept for comparison |
-| `plugins/comps-open-data/skills/comps-open-data/SKILL.md` | Starts as an unmodified copy. Every later change shows in the git history of that file |
+| `plugins/comps-open-data/skills/comps-open-data/SKILL.md` | Modified. See below |
+
+What we changed in our `SKILL.md`:
+
+- New name, description, licence line and requirements.
+- Company financials come from SEC EDGAR through a script in this repo, not from paid data services. Users supply share prices.
+- Added what to do when the data has gaps, and what public data cannot supply.
+- Single lines that named paid sources now refer to SEC filings, and a link to a missing example file is gone.
+
+Everything else is the original text, including issues we know about.
 
 This project is independent. Anthropic does not endorse it.

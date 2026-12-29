@@ -1,36 +1,88 @@
 ---
-name: comps-analysis
+name: comps-open-data
 description: |
-  Build institutional-grade comparable company analyses with operating metrics, valuation multiples, and statistical benchmarking in Excel/spreadsheet format.
+  Build comparable company analyses from free SEC EDGAR filings, with operating metrics, valuation multiples, and statistical benchmarking in Excel/spreadsheet format. Use when the user wants comps, trading multiples or a peer comparison for US-listed companies and has no paid data service.
 
   **Perfect for:**
   - Public company valuation (M&A, investment analysis)
   - Benchmarking performance vs. industry peers
-  - Pricing IPOs or funding rounds
   - Identifying valuation outliers (over/under-valued)
-  - Supporting investment committee presentations
   - Creating sector overview reports
 
   **Not ideal for:**
-  - Private companies without comparable public peers
+  - Private companies, or companies that do not file 10-K and 10-Q reports
+  - Banks and insurers
+  - Forward multiples, which need analyst forecasts
   - Highly diversified conglomerates
   - Distressed/bankrupt companies
   - Pre-revenue startups
-  - Companies with unique business models
+license: Apache-2.0
+compatibility: Needs Python 3.11+, openpyxl, and network access to data.sec.gov and www.sec.gov. The user supplies share prices.
 ---
+
+<!-- Modified from comps-analysis in github.com/anthropics/financial-services (Apache-2.0), commit 18162e3. Changed: data source, name, description, broken example link. -->
 
 # Comparable Company Analysis
 
-## ⚠️ CRITICAL: Data Source Priority (READ FIRST)
+## ⚠️ CRITICAL: Data Source (READ FIRST)
 
-**ALWAYS follow this data source hierarchy:**
+Company financials come from SEC EDGAR, through the script that ships with this skill. Use it for every figure it returns. Do not use web search for financial figures.
 
-1. **FIRST: Check for MCP data sources** - If S&P Kensho MCP, FactSet MCP, or Daloopa MCP are available, use them exclusively for financial and trading information
-2. **DO NOT use web search** if the above MCP data sources are available
-3. **ONLY if MCPs are unavailable:** Then use Bloomberg Terminal, SEC EDGAR filings, or other institutional sources
-4. **NEVER use web search as a primary data source** - it lacks the accuracy, audit trails, and reliability required for institutional-grade analysis
+### 1. Run the script
 
-**Why this matters:** MCP sources provide verified, institutional-grade data with proper citations. Web search results can be outdated, inaccurate, or unreliable for financial analysis.
+`scripts/fetch_sec.py` sits in the same folder as this SKILL.md. Stay in the user's working folder and run the script by its full path:
+
+```bash
+python3 "<folder of this SKILL.md>/scripts/fetch_sec.py" TICKER TICKER --asof YYYY-MM-DD > sec_data.json
+```
+
+- **`--asof` is the analysis date.** Use the user's date, or today if they gave none. The script ignores anything filed later. Do not use later information from anywhere else either.
+- **`SEC_USER_AGENT` must hold the user's name and email.** SEC asks for contact details with every request. If it is not set, ask the user to set it. Never make one up.
+- **It needs network access** to `data.sec.gov` and `www.sec.gov`. If that is blocked, stop and tell the user what to allow. Never fill in figures from memory instead.
+- **Exit code 1 means something is missing.** The rest of the output is still usable.
+- **The output is long.** Pull out what you need with a short script instead of printing it all. Errors and warnings are also printed to the terminal.
+
+### 2. Read the output
+
+Each company is under `companies.<TICKER>`. Inside it:
+
+- Twelve-month figures: `ltm.<figure>.value`, with the filings in `ltm.<figure>.sources`. The figures are `revenue`, `cost_of_revenue`, `gross_profit`, `operating_income`, `net_income` and `d_and_a`. `prior_ltm` has the same layout.
+- Balance sheet: `balance_sheet.<line>.lines`, a list with a `val` for each amount. The lines are `cash`, `short_term_investments`, `short_term_debt`, `long_term_debt` and `minority_interest`.
+- Share count: `shares.val`, with its date in `shares.end`.
+
+| Field | What it holds |
+|---|---|
+| `unit` | `USD`. Amounts are full dollars, not millions |
+| `ltm` | Reported figures for the twelve months to `period_end`: revenue, cost of revenue, gross profit, operating income, net income, D&A |
+| `prior_ltm` | The same figures for the twelve months to `prior_period_end`, a year earlier |
+| `balance_sheet` | Cash, short-term investments, short-term debt, long-term debt and minority interest at `period_end` |
+| `lines`, `overlaps` | `lines` are separate amounts. `overlaps` repeat or contain those amounts, so never add them to `lines` |
+| `note` | Something to check before using that line |
+| `shares` | Latest share count from a filing cover |
+| `form`, `filed`, `accn` | The filing behind each figure. Use these in the cell comments |
+
+These are reported figures only. The script does not calculate EBITDA, enterprise value, margins or multiples.
+
+### 3. Deal with gaps before building the sheet
+
+- **An entry in `errors`:** a figure is missing. Look for it in the filing. If it is not there, enter "N/A" and say why in the notes. Formulas that use the cell must show "N/A" too. Never enter zero or a number from memory, and never leave the cell blank, because formulas read a blank as zero.
+- **A company missing from `companies`:** the script could not use its filings. Tell the user why and ask whether to go on without it.
+- **An entry in `warnings`:** a figure may be wrong or incomplete. Open the statement it refers to in the filing, use what that shows, and record the change in the notes.
+- **A `note` on a line:** check that line against the balance sheet in the filing before using it.
+- **`not_found` with no warning:** the script found nothing under the tags it knows. Check the balance sheet in the filing. If the line is there, use it and cite the filing. If not, say so in the notes. Do not cite it as a reported zero.
+- **Replacing an `ltm` or `prior_ltm` figure:** the new number must cover the same twelve months. A 10-Q shows only the quarter and the year to date.
+- **No gross profit, but cost of revenue is there:** calculate gross profit from the two and label it as calculated, not reported.
+
+To open a filing, use `https://www.sec.gov/Archives/edgar/data/<cik>/<accn without dashes>/`. The balance sheet is usually `R2.htm` or `R4.htm` in that folder. Send `SEC_USER_AGENT` with the request.
+
+### 4. What this data cannot supply
+
+- **Share prices.** Ask the user for each price and its date. Never guess, search for or remember one.
+- **Analyst forecasts.** Leave out forward multiples unless the user supplies the estimates and their source.
+- **Other figures the script does not return,** such as cash flow, capital spending, total assets, equity and dividends. Take them from the 10-K or 10-Q and cite it, or leave the metric out and say so.
+- **Private companies,** and companies that do not file 10-K and 10-Q reports. Tell the user you cannot include them.
+- **Banks and insurers.** EBITDA is not meaningful for them, and the script usually returns an error. Tell the user instead of forcing a result.
+- **Companies with several share classes.** The share count may be missing or cover one class only. Check the filing cover and explain what you used.
 
 ---
 
@@ -39,7 +91,7 @@ This skill teaches Claude to build institutional-grade comparable company analys
 
 **Reference Material & Contextualization:**
 
-An example comparable company analysis is provided in `examples/comps_example.xlsx`. When using this or other example files in this skill directory, use them intelligently:
+When the user provides an example comparable company analysis, use it intelligently:
 
 **DO use examples for:**
 - Understanding structural hierarchy (how sections flow)
@@ -269,10 +321,10 @@ Same structure as operating section: Max, 75th, Median, 25th, Min for every metr
 ### Required Components
 
 **Data Sources & Quality:**
-- Where did the data come from? (S&P Kensho MCP, FactSet MCP, Daloopa MCP, Bloomberg, SEC filings)
+- Where did the data come from? (SEC filings, with form and filing date; share prices from the user)
 - What period does it cover? (Q4 2024, audited figures)
 - How was it verified? (Cross-checked against 10-K/10-Q)
-- Note: Prioritize MCP data sources (S&P Kensho, FactSet, Daloopa) if available for better accuracy and traceability
+- Which errors and warnings did the SEC script report, and what was done about each?
 
 **Key Definitions:**
 - EBITDA calculation method (Gross Profit + D&A, or Operating Income + D&A)
@@ -357,15 +409,15 @@ If you have more than 15 metrics, you're probably including noise. Edit ruthless
 2. **Add cell comments to ALL hard-coded inputs** - Right-click cell → Insert Comment → Document source OR assumption
 
    **For sourced data, cite exactly where it came from:**
-   - Example: "Bloomberg Terminal - MSFT Equity DES, accessed 2024-10-02"
+   - Example: "10-Q filed 2024-10-30, accession 0000000000-24-000000, tag GrossProfit"
    - Example: "Q4 2024 10-K filing, page 42, line item 'Total Revenue'"
-   - Example: "FactSet consensus estimate as of 2024-10-02"
+   - Example: "Closing price on 2024-10-02, supplied by the user"
    - **Include hyperlinks when possible**: Right-click cell → Link → paste URL to SEC filing, data source, or report
 
    **For assumptions, explain the reasoning:**
    - Example: "Assumed 15% EBITDA margin based on peer median, company does not disclose"
    - Example: "Estimated Enterprise Value as Market Cap + $50M net debt (from Q3 balance sheet, Q4 not yet available)"
-   - Example: "Forward P/E based on street consensus EPS of $3.45 (average of 12 analyst estimates)"
+   - Example: "Short-term debt taken from the balance sheet, because the SEC script warned that its figure was incomplete"
 
    **Why this matters**: Enables audit trails, data verification, assumption transparency, and future updates
 3. **Build formulas row by row** - Test each calculation before moving on
@@ -440,7 +492,7 @@ This helps answer: "Is our target company trading rich or cheap vs. peers?"
    - Lock in units and date references
 
 2. **Gather data** (60-90 minutes)
-   - Pull from primary sources (S&P Kensho MCP, FactSet MCP, Daloopa MCP if available; otherwise Bloomberg, SEC)
+   - Run the SEC script, then ask the user for share prices
    - Input all raw numbers in blue
    - Document sources in notes section
 
@@ -469,7 +521,7 @@ This helps answer: "Is our target company trading rich or cheap vs. peers?"
 ### Pro Tips
 - **Save templates**: Build once, reuse forever
 - **Color-code outliers**: Conditional formatting for values >2 standard deviations
-- **Link to source files**: Hyperlink to Bloomberg screenshots or SEC filings
+- **Link to source files**: Hyperlink to SEC filings
 - **Version control**: Save as "Comps_v1_2024-12-15" with clear dating
 - **Collaborative reviews**: Have someone else check your formulas
 
@@ -639,7 +691,7 @@ Before delivering a comp analysis, verify:
 - [ ] Units are clearly labeled (millions/billions)
 - [ ] Formulas reference cells, not hardcoded values
 - [ ] **All hard-coded input cells have comments with either: (1) exact data source with citation, OR (2) clear assumption with explanation**
-- [ ] **Hyperlinks added where relevant** (SEC EDGAR filings, Bloomberg pages, research reports)
+- [ ] **Hyperlinks added where relevant** (SEC EDGAR filings)
 - [ ] Statistics include at least 5 metrics (Max, 75th, Med, 25th, Min)
 - [ ] Notes section documents sources and methodology
 - [ ] Visual formatting follows conventions (blue = input, black = formula)
