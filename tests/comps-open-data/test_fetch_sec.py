@@ -126,3 +126,12 @@ def test_cost_of_revenue_with_a_missing_period_is_an_error(saved, capsys):
     gaap["CostOfRevenue"] = {"units": {"USD": kept}}
     assert main(["GOOD", "--asof", "2026-09-30"]) == 1
     assert "GOOD cost_of_revenue" in capsys.readouterr().err
+
+
+def test_an_unknown_ticker_is_named_once(saved, monkeypatch, capsys):
+    def load(ticker, asof, cache):
+        raise SecError(f"{ticker} is not in SEC's ticker list. Check the spelling")
+
+    monkeypatch.setattr(fetch_sec, "load_company", load)
+    main(["NOPE", "--asof", "2026-09-30"])
+    assert "ERROR NOPE is not in SEC's ticker list" in capsys.readouterr().err
