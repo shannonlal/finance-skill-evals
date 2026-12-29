@@ -46,10 +46,10 @@ def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
             except LookupError as error:
                 problems.append(str(error))
                 continue
-            problems = _disagreement(company, way, parts, (end, asof))
-            problems += filter(None, (mixed_basis(company, part, asof) for part in parts))
-            warning = {"warning": f"{figure}: {'. '.join(problems)}"} if problems else {}
-            return _total(parts) | warning
+            notes = [_disagreement(company, way, parts, (end, asof))]
+            notes += [mixed_basis(company, part, asof) for part in parts]
+            text = ". ".join(note for note in notes if note)
+            return _total(parts) | ({"warning": f"{figure}: {text}"} if text else {})
     raise LookupError(f"{figure}: " + "; ".join(dict.fromkeys(problems)))
 
 
@@ -124,7 +124,7 @@ def _disagreement(company, way, parts, when):
             if other != total(part):
                 names = " and ".join(sorted(used))
                 others.append(f"{names} is {total(part):,} but {tag} is {other:,}")
-    return [f"{'; '.join(others)}. Check which one the filing uses"] if others else []
+    return f"{'; '.join(others)}. Check which one the filing uses" if others else None
 
 
 def _single_tag(company, tags, end, asof):

@@ -23,10 +23,10 @@ THIS_RESTATED = THIS | {"val": 66, "filed": "2026-08-15"}
 LAST_RESTATED = LAST | {"val": 50, "filed": "2026-08-15"}
 
 
-def revenue(*rows, **others):
+def revenue(*rows, end=END, **others):
     tags = {"Revenues": rows} | others
     data = {"facts": {"us-gaap": {t: {"units": {"USD": list(r)}} for t, r in tags.items()}}}
-    return ltm_figure(data, "revenue", END, ASOF)
+    return ltm_figure(data, "revenue", end, ASOF)
 
 
 def test_bac_mixes_restated_and_original_revenue():
@@ -59,8 +59,7 @@ def test_no_warning_when_the_parts_are_on_one_basis(rows, value):
 
 
 def test_a_full_year_on_its_own_cannot_be_mixed():
-    data = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [YEAR, YEAR_RESTATED]}}}}}
-    result = ltm_figure(data, "revenue", "2025-12-31", ASOF)
+    result = revenue(YEAR, YEAR_RESTATED, end="2025-12-31")
     assert result["value"] == 110
     assert "warning" not in result
 

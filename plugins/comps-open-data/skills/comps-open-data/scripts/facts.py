@@ -19,14 +19,11 @@ def by_date(rows: list[dict], asof: str) -> dict[str, dict]:
     return _latest_filed([r for r in rows if "start" not in r], asof, lambda r: r["end"])
 
 
-def usable(rows: list[dict], asof: str) -> list[dict]:
-    """Rows from annual and quarterly filings made by the as-of date."""
-    return [row for row in rows if row["filed"] <= asof and row["form"] in FORMS]
-
-
 def _latest_filed(rows, asof, key):
     chosen = {}
-    for row in usable(rows, asof):
+    for row in rows:
+        if row["filed"] > asof or row["form"] not in FORMS:
+            continue
         current = chosen.get(key(row))
         # On a tie the first row stays, so callers list their preferred tag first.
         if current is None or _filing_order(row) > _filing_order(current):

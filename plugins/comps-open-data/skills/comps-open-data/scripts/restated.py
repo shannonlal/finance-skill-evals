@@ -1,6 +1,6 @@
 """Spot twelve-month totals that add restated numbers to original ones."""
 
-from facts import tag_rows, usable
+from facts import by_period, tag_rows
 
 
 def mixed_basis(company: dict, part: list[dict], asof: str) -> str | None:
@@ -25,9 +25,8 @@ def _value_before(company, row, asof):
     """The last different value filed for the same tag and period, if there was one."""
     earlier = [
         old
-        for old in usable(tag_rows(company, row["tag"]), asof)
-        if (old.get("start"), old["end"]) == (row["start"], row["end"])
-        and old["filed"] < row["filed"]
-        and old["val"] != row["val"]
+        for old in tag_rows(company, row["tag"])
+        if old["filed"] < row["filed"] and old["val"] != row["val"]
     ]
-    return max(earlier, key=lambda old: old["filed"])["val"] if earlier else None
+    before = by_period(earlier, asof).get((row["start"], row["end"]))
+    return before["val"] if before else None
