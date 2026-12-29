@@ -2,6 +2,7 @@
 
 from facts import by_date, by_period, tag_rows
 from ltm import SLACK_DAYS, days_between, ltm_parts, total
+from restated import mixed_basis
 from tags import BALANCE_LINES, LTM_FIGURES, OVERLAP_ONLY, REQUIRED_LINES, TAG_NOTES
 
 MAX_AGE_DAYS = 200
@@ -45,7 +46,10 @@ def ltm_figure(company: dict, figure: str, end: str, asof: str) -> dict:
             except LookupError as error:
                 problems.append(str(error))
                 continue
-            return _total(parts) | _disagreement(company, figure, way, parts, (end, asof))
+            problems = _disagreement(company, way, parts, (end, asof))
+            problems += filter(None, (mixed_basis(company, part, asof) for part in parts))
+            warning = {"warning": f"{figure}: {'. '.join(problems)}"} if problems else {}
+            return _total(parts) | warning
     raise LookupError(f"{figure}: " + "; ".join(dict.fromkeys(problems)))
 
 
@@ -107,8 +111,8 @@ def _disappeared(line, missing, end):
     }
 
 
-def _disagreement(company, figure, way, parts, when):
-    """A warning if another tag for the same idea gives a different total."""
+def _disagreement(company, way, parts, when):
+    """What to say if another tag for the same idea gives a different total."""
     others = []
     for tags, part in zip(way, parts, strict=True):
         used = {row["tag"] for row in part}
@@ -120,9 +124,7 @@ def _disagreement(company, figure, way, parts, when):
             if other != total(part):
                 names = " and ".join(sorted(used))
                 others.append(f"{names} is {total(part):,} but {tag} is {other:,}")
-    if not others:
-        return {}
-    return {"warning": f"{figure}: {'; '.join(others)}. Check which one the filing uses"}
+    return [f"{'; '.join(others)}. Check which one the filing uses"] if others else []
 
 
 def _single_tag(company, tags, end, asof):
