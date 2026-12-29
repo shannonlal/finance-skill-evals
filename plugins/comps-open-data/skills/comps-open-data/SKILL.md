@@ -40,9 +40,15 @@ python3 "<folder of this SKILL.md>/scripts/fetch_sec.py" TICKER TICKER --asof YY
 - **`SEC_USER_AGENT` must hold the user's name and email.** SEC asks for contact details with every request. If it is not set, ask the user to set it. Never make one up.
 - **It needs network access** to `data.sec.gov` and `www.sec.gov`. If that is blocked, stop and tell the user what to allow. Never fill in figures from memory instead.
 - **Exit code 1 means something is missing.** The rest of the output is still usable.
-- **The output is long.** Pull out what you need with a short script instead of printing it all.
+- **The output is long.** Pull out what you need with a short script instead of printing it all. Errors and warnings are also printed to the terminal.
 
 ### 2. Read the output
+
+Each company is under `companies.<TICKER>`. Inside it:
+
+- Twelve-month figures: `ltm.<figure>.value`, with the filings in `ltm.<figure>.sources`. The figures are `revenue`, `cost_of_revenue`, `gross_profit`, `operating_income`, `net_income` and `d_and_a`. `prior_ltm` has the same layout.
+- Balance sheet: `balance_sheet.<line>.lines`, a list with a `val` for each amount. The lines are `cash`, `short_term_investments`, `short_term_debt`, `long_term_debt` and `minority_interest`.
+- Share count: `shares.val`, with its date in `shares.end`.
 
 | Field | What it holds |
 |---|---|
@@ -59,9 +65,12 @@ These are reported figures only. The script does not calculate EBITDA, enterpris
 
 ### 3. Deal with gaps before building the sheet
 
-- **An entry in `errors`:** a figure is missing. Look for it in the filing. If it is not there, leave the cell blank and say why in the notes. Never enter zero or a number from memory.
+- **An entry in `errors`:** a figure is missing. Look for it in the filing. If it is not there, enter "N/A" and say why in the notes. Formulas that use the cell must show "N/A" too. Never enter zero or a number from memory, and never leave the cell blank, because formulas read a blank as zero.
+- **A company missing from `companies`:** the script could not use its filings. Tell the user why and ask whether to go on without it.
 - **An entry in `warnings`:** a figure may be wrong or incomplete. Open the statement it refers to in the filing, use what that shows, and record the change in the notes.
-- **`not_found` with no warning:** the company does not appear to report that line. Say so in the notes. Do not cite it as a reported zero.
+- **A `note` on a line:** check that line against the balance sheet in the filing before using it.
+- **`not_found` with no warning:** the script found nothing under the tags it knows. Check the balance sheet in the filing. If the line is there, use it and cite the filing. If not, say so in the notes. Do not cite it as a reported zero.
+- **Replacing an `ltm` or `prior_ltm` figure:** the new number must cover the same twelve months. A 10-Q shows only the quarter and the year to date.
 - **No gross profit, but cost of revenue is there:** calculate gross profit from the two and label it as calculated, not reported.
 
 To open a filing, use `https://www.sec.gov/Archives/edgar/data/<cik>/<accn without dashes>/`. The balance sheet is usually `R2.htm` or `R4.htm` in that folder. Send `SEC_USER_AGENT` with the request.
@@ -70,7 +79,8 @@ To open a filing, use `https://www.sec.gov/Archives/edgar/data/<cik>/<accn witho
 
 - **Share prices.** Ask the user for each price and its date. Never guess, search for or remember one.
 - **Analyst forecasts.** Leave out forward multiples unless the user supplies the estimates and their source.
-- **Private companies,** and companies that do not file 10-K and 10-Q reports.
+- **Other figures the script does not return,** such as cash flow, capital spending, total assets, equity and dividends. Take them from the 10-K or 10-Q and cite it, or leave the metric out and say so.
+- **Private companies,** and companies that do not file 10-K and 10-Q reports. Tell the user you cannot include them.
 - **Banks and insurers.** EBITDA is not meaningful for them, and the script usually returns an error. Tell the user instead of forcing a result.
 - **Companies with several share classes.** The share count may be missing or cover one class only. Check the filing cover and explain what you used.
 

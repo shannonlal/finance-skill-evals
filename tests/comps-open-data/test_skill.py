@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tags import BALANCE_LINES, LTM_FIGURES
 
 ROOT = Path(__file__).parents[2]
 FOLDER = ROOT / "plugins" / "comps-open-data" / "skills" / "comps-open-data"
@@ -55,3 +56,16 @@ def test_known_issues_are_unchanged_until_v02(line):
 @pytest.mark.parametrize("hint", ["Operating Income + D&A", "Net Debt", "minus cash"])
 def test_the_new_section_gives_no_definitions_away(hint):
     assert hint.lower() not in data_section().lower()
+
+
+def test_nothing_else_from_the_original_was_changed():
+    kept = set(SKILL.split("## Overview")[1].splitlines())
+    lost = [r for r in ORIGINAL.split("## Overview")[1].splitlines() if r not in kept]
+    named = ["Kensho", "FactSet", "Daloopa", "Bloomberg", "comps_example", "street consensus"]
+    assert len(lost) == 9
+    assert all(any(name in row for name in named) for row in lost)
+
+
+@pytest.mark.parametrize("name", [*LTM_FIGURES, *BALANCE_LINES])
+def test_every_figure_the_script_returns_is_named(name):
+    assert f"`{name}`" in data_section()
