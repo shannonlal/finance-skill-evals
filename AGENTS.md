@@ -75,5 +75,5 @@ def test_a_missing_half_year_is_an_error_not_a_zero():
   name if it affects one skill. Body: why, and the source for any changed figure.
 - One purpose per pull request, under about 300 changed lines. Split it if it grows.
 - Before a pull request, run check.sh and /code-review. Fill in the template.
-- Never merge without the owner's OK for that pull request. Use a merge commit.
+- Never merge without the owner's OK for that pull request. Squash and merge.
 - Everything on GitHub is public: no private plans, employer details or emails.
