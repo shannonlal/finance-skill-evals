@@ -1,0 +1,12 @@
+{
+  "name": "finance-skill-evals",
+  "description": "Finance skills on public data, with checks",
+  "owner": {"name": "Shannon Lal"},
+  "plugins": [
+    {
+      "name": "comps-open-data",
+      "source": "./plugins/comps-open-data",
+      "description": "Comparable company analysis on free SEC EDGAR filings"
+    }
+  ]
+}

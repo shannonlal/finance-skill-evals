@@ -1,0 +1,6 @@
+{
+  "name": "comps-open-data",
+  "version": "0.1.0",
+  "description": "Comparable company analysis on free SEC EDGAR filings. Not yet evaluated.",
+  "skills": "./skills/"
+}

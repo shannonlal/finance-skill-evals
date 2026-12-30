@@ -1,0 +1,12 @@
+{
+  "name": "finance-skill-evals",
+  "interface": {"displayName": "Finance skill evals"},
+  "plugins": [
+    {
+      "name": "comps-open-data",
+      "source": {"source": "local", "path": "./plugins/comps-open-data"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}
