@@ -1,0 +1,9 @@
+{
+  "name": "comps-open-data",
+  "version": "0.1.0",
+  "description": "Comparable company analysis on free SEC EDGAR filings. Not yet evaluated.",
+  "author": {"name": "Shannon Lal"},
+  "homepage": "https://github.com/shannonlal/finance-skill-evals",
+  "repository": "https://github.com/shannonlal/finance-skill-evals",
+  "license": "Apache-2.0"
+}
