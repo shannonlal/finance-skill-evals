@@ -33,7 +33,8 @@ def main(argv: list[str] | None = None) -> int:
             data = load_company(ticker, args.asof, args.cache)
             companies[ticker], problems = company_figures(data, args.asof)
         except (SecError, LookupError) as error:
-            problems = [str(error)]
+            # The message for an unknown ticker already starts with it.
+            problems = [str(error).removeprefix(f"{ticker} ")]
         errors += [f"{ticker} {problem}" for problem in problems]
     warnings = [
         f"{ticker} {warning}"
