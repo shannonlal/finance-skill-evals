@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from tags import BALANCE_LINES, LTM_FIGURES
 
-ROOT = Path(__file__).parents[2]
+ROOT = Path(__file__).parents[3]
 FOLDER = ROOT / "plugins" / "comps-open-data" / "skills" / "comps-open-data"
 SKILL = (FOLDER / "SKILL.md").read_text()
 ORIGINAL = (ROOT / "experiments" / "original" / "comps-analysis" / "SKILL.md").read_text()

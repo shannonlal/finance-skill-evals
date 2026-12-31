@@ -39,14 +39,14 @@ repeatability. Installs in Claude Code and Codex.
 - Build only what is needed now. No base classes, plug-in systems or unused settings.
 
 ## Tests
-- pytest, in tests/<skill>/test_<module>.py. Run one file while you work and
+- pytest, in tests/<skill>/unit/test_<module>.py. Run one file while you work and
   check.sh before you finish.
 - Work in this order: write the test, run it, see it fail for the right reason, write
   the least code that passes, then tidy. Do this for new behaviour and every bug.
 - Work out expected values by hand or from a filing, never from the code's output.
   Show the sum in a comment. Name the filing for a real figure.
 - Use made-up numbers small enough to check in your head. Real SEC data goes in
-  tests/<skill>/data/, trimmed to the tags needed.
+  tests/<skill>/unit/data/, trimmed to the tags needed.
 - Test the failures as well as the normal case: missing period, stale tag, filing
   after the as-of date, restated figure, wrong duration.
 - One behaviour per test, named for what should happen. Use parametrize for the same
