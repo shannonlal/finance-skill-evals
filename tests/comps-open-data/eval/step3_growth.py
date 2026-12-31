@@ -26,7 +26,12 @@ def read_workbook():
 @scorer(metrics=[accuracy()])
 def close_enough():
     async def score(state, target):
-        got = float(state.output.completion)
+        answer = state.output.completion
+        try:
+            got = float(answer)
+        except ValueError:
+            reason = f"growth is not a number: {answer!r}"
+            return Score(value=INCORRECT, answer=answer, explanation=reason)
         expected = float(target.text)
         right = abs(got - expected) <= TOLERANCE
         return Score(value=CORRECT if right else INCORRECT, answer=f"{got:.1%}")
