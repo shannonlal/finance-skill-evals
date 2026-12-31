@@ -30,3 +30,7 @@ jobs:
       - run: python3 -m pip install -r requirements-dev.txt
       - name: Lint, formatting, file sizes and tests
         run: .claude/hooks/check.sh
+      # check.sh runs these too. This step shows each eval by name, even if check.sh fails.
+      - name: Evals
+        if: ${{ !cancelled() }}
+        run: python3 -m pytest -v tests/*/eval
