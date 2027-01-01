@@ -6,3 +6,4 @@ CLAUDE.local.md
 cache/
 __pycache__/
 .DS_Store
+logs/
