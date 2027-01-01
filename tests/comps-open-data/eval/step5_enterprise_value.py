@@ -30,7 +30,7 @@ def close_enough():
         try:
             got = float(answer)
         except ValueError:
-            reason = f"growth is not a number: {answer!r}"
+            reason = f"enterprise value is not a number: {answer!r}"
             return Score(value=INCORRECT, answer=answer, explanation=reason)
         expected = float(target.text)
         right = abs(got - expected) <= TOLERANCE
@@ -39,12 +39,18 @@ def close_enough():
     return score
 
 
+# Enterprise value = shares x price + debt + preferred stock - cash and short-term investments.
+# US$ millions. Prices are the closes on 2026-09-30. Everything else is from each 10-Q.
 @task
-def growth() -> Task:
+def enterprise_value() -> Task:
     return Task(
         dataset=[
+            # 10-Q filed 2026-07-24: 913.247686 x 280.09 + 1149 + 12903 - 3660 - 3341
             Sample(id="TXN", input="TXN", target="262842.5"),
+            # 10-Q filed 2026-08-19:
+            # 484.565465 x 396.71 + 1344.855 + 1005.104 + 6771.624 - 2165.870 - 159.064
             Sample(id="ADI", input="ADI", target="199028.6"),
+            # 10-Q filed 2026-08-06: 543.008691 x 77.77 + 5361.3 + 1485.0 preferred - 272.3
             Sample(id="MCHP", input="MCHP", target="48803.8"),
         ],
         solver=read_workbook(),
@@ -54,4 +60,4 @@ def growth() -> Task:
 
 def check(log: EvalLog) -> None:
     wrong = [s.id for s in log.samples if s.scores["close_enough"].value != "C"]
-    assert not wrong, f"wrong growth for: {wrong}"
+    assert not wrong, f"wrong enterprise value for: {wrong}"
