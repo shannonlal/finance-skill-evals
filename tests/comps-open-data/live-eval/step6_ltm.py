@@ -14,13 +14,19 @@ Same period last year: {last_ytd}
 What is revenue for the last twelve months?
 End with a line that says ANSWER: followed by the number only."""
 
+# The rest of the line must be empty, so "19,453 billion" does not count as 19,453.
+NUMBER_ONLY = re.compile(
+    r"[\s*]*(?:US)?\$?\s*(\d[\d,]*\.?\d*)[ *]*(?:million)?[ *.]*$", re.MULTILINE
+)
+
 
 @scorer(metrics=[accuracy()])
 def close_enough():
     async def score(state, target):
-        found = re.search(r"ANSWER:\s*\$?(\d[\d,]*\.?\d*)", state.output.completion)
+        _, _, last_answer = state.output.completion.rpartition("ANSWER:")
+        found = NUMBER_ONLY.match(last_answer) if "ANSWER:" in state.output.completion else None
         if not found:
-            return Score(value=INCORRECT, explanation="no ANSWER line")
+            return Score(value=INCORRECT, explanation="no ANSWER line with only a number")
         got = float(found[1].replace(",", ""))
         right = abs(got - float(target.text)) <= 1  # US$ millions
         return Score(value=CORRECT if right else INCORRECT, answer=found[1])
