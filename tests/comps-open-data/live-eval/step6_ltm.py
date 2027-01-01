@@ -2,6 +2,7 @@ import re
 
 from inspect_ai import Task, task
 from inspect_ai.dataset import Sample
+from inspect_ai.log import EvalLog
 from inspect_ai.scorer import CORRECT, INCORRECT, Score, accuracy, scorer
 from inspect_ai.solver import generate
 
@@ -45,3 +46,8 @@ def last_twelve_months() -> Task:
         solver=generate(),  # a real AI answers this time
         scorer=close_enough(),
     )
+
+
+def check(log: EvalLog) -> None:
+    accuracy = log.results.scores[0].metrics["accuracy"].value
+    assert accuracy >= 0.9, f"accuracy was {accuracy:.2f}"
