@@ -3,3 +3,5 @@ ruff==0.17.8
 pre-commit==4.7.0
 inspect-ai==0.3.299 
 openpyxl
+anthropic==2.25.0
+openai==3.77.0

@@ -1,0 +1,47 @@
+import re
+
+from inspect_ai import Task, task
+from inspect_ai.dataset import Sample
+from inspect_ai.scorer import CORRECT, INCORRECT, Score, accuracy, scorer
+from inspect_ai.solver import generate
+
+QUESTION = """Revenue in US$ millions.
+Last full fiscal year: {year}
+This year to date: {this_ytd}
+Same period last year: {last_ytd}
+
+What is revenue for the last twelve months?
+End with a line that says ANSWER: followed by the number only."""
+
+
+@scorer(metrics=[accuracy()])
+def close_enough():
+    async def score(state, target):
+        found = re.search(r"ANSWER:\s*\$?(\d[\d,]*\.?\d*)", state.output.completion)
+        if not found:
+            return Score(value=INCORRECT, explanation="no ANSWER line")
+        got = float(found[1].replace(",", ""))
+        right = abs(got - float(target.text)) <= 1  # US$ millions
+        return Score(value=CORRECT if right else INCORRECT, answer=found[1])
+
+    return score
+
+
+@task
+def last_twelve_months() -> Task:
+    return Task(
+        dataset=[
+            Sample(
+                id="TXN",
+                input=QUESTION.format(year=17682, this_ytd=10288, last_ytd=8517),
+                target="19453",
+            ),
+            Sample(
+                id="MCHP",
+                input=QUESTION.format(year=4713.1, this_ytd=1484.7, last_ytd=1075.5),
+                target="5122.3",
+            ),
+        ],
+        solver=generate(),  # a real AI answers this time
+        scorer=close_enough(),
+    )
